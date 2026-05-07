@@ -1,0 +1,120 @@
+/* MoneyManager Global Stylesheet */
+
+QMainWindow {
+    background: #F5F6FA;
+}
+
+QWidget {
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+    color: #2C3E50;
+}
+
+QMenuBar {
+    background: white;
+    border-bottom: 1px solid #E8ECF1;
+    padding: 2px;
+}
+
+QMenuBar::item {
+    padding: 6px 12px;
+    background: transparent;
+}
+
+QMenuBar::item:selected {
+    background: #F0F4F8;
+    border-radius: 4px;
+}
+
+QMenu {
+    background: white;
+    border: 1px solid #E8ECF1;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+QMenu::item {
+    padding: 8px 32px 8px 16px;
+    border-radius: 4px;
+}
+
+QMenu::item:selected {
+    background: #4A90D9;
+    color: white;
+}
+
+QStatusBar {
+    background: white;
+    border-top: 1px solid #E8ECF1;
+    color: #95A5A6;
+    font-size: 12px;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+}
+
+QScrollBar::handle:vertical {
+    background: #D5D8DC;
+    border-radius: 4px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #95A5A6;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+
+QLineEdit, QComboBox, QDateEdit {
+    padding: 6px 10px;
+    border: 1px solid #D5D8DC;
+    border-radius: 4px;
+    background: white;
+    font-size: 13px;
+}
+
+QLineEdit:focus, QComboBox:focus, QDateEdit:focus {
+    border-color: #4A90D9;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QComboBox QAbstractItemView {
+    background: white;
+    border: 1px solid #E8ECF1;
+    selection-background-color: #F0F4F8;
+    selection-color: #2C3E50;
+}
+
+QTableWidget::item:alternate {
+    background: #FAFBFC;
+}
+
+QProgressBar {
+    background: #E8ECF1;
+    border-radius: 4px;
+    height: 8px;
+    text-align: center;
+    font-size: 11px;
+}
+
+QProgressBar::chunk {
+    border-radius: 4px;
+}
+
+QPushButton {
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 13px;
+}
+
+QPushButton:hover {
+    opacity: 0.8;
+}

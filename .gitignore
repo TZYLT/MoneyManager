@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.spec
+
+# Environment
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Database
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# OS
+*.DS_Store
+Thumbs.db
+
+# Project
+*.exe
+*.zip
+*.log
