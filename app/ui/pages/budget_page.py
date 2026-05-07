@@ -2,7 +2,7 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTableWidget, QTableWidgetItem,
     QHeaderView, QAbstractItemView, QProgressBar,
-    QMessageBox, QFrame, QGridLayout
+    QMessageBox, QFrame, QGridLayout, QMenu
 )
 from PyQt5.QtCore import Qt
 from datetime import date
@@ -29,19 +29,26 @@ class BudgetCard(QFrame):
 
         header = QHBoxLayout()
         period_label = QLabel(info['budget'].period_label)
-        period_label.setStyleSheet('color: #95A5A6; font-size: 12px;')
+        period_label.setStyleSheet('color: #95A5A6; font-size: 12px; background: white;')
         header.addWidget(period_label)
         header.addStretch(1)
 
         cat_name = info['budget'].category_id or '总预算'
         cat_label = QLabel(cat_name)
-        cat_label.setStyleSheet('font-size: 14px; font-weight: bold; color: #2C3E50;')
+        cat_label.setStyleSheet('font-size: 14px; font-weight: bold; color: #2C3E50; background: white;')
         header.addWidget(cat_label)
         layout.addLayout(header)
 
-        amount_text = f'¥{info["budget"].amount:,.2f}'
-        actual_text = f'已用: ¥{info["actual"]:,.2f}'
-        layout.addWidget(QLabel(amount_text))
+        effective = info['effective_amount']
+        carry_label = ''
+        if info['carry_over'] > 0:
+            carry_label = f' (含上期结余¥{info["carry_over"]:,.2f})'
+        elif info['carry_over'] < 0:
+            carry_label = f' (扣除上期超支¥{abs(info["carry_over"]):,.2f})'
+        amount_text = f'预算: ¥{effective:,.2f}{carry_label}'
+        amount_label = QLabel(amount_text)
+        amount_label.setStyleSheet('color: #000000; font-size: 14px; background: white;  font-weight: bold;')
+        layout.addWidget(amount_label)
 
         progress = info['progress']
         bar = QProgressBar()
@@ -51,17 +58,17 @@ class BudgetCard(QFrame):
         if info['is_over']:
             bar.setStyleSheet("""
                 QProgressBar::chunk { background: #E74C3C; border-radius: 4px; }
-                QProgressBar { color: #E74C3C; font-weight: bold; }
+                QProgressBar { color: #E74C3C; font-weight: bold;  background: white;}
             """)
         elif info['is_warning']:
             bar.setStyleSheet("""
                 QProgressBar::chunk { background: #F39C12; border-radius: 4px; }
-                QProgressBar { color: #F39C12; font-weight: bold; }
+                QProgressBar { color: #F39C12; font-weight: bold;  background: white;}
             """)
         else:
             bar.setStyleSheet("""
                 QProgressBar::chunk { background: #27AE60; border-radius: 4px; }
-                QProgressBar { color: #27AE60; }
+                QProgressBar { color: #27AE60;  background: white;}
             """)
         layout.addWidget(bar)
 
@@ -69,7 +76,7 @@ class BudgetCard(QFrame):
         remaining_text = f'剩余: ¥{remaining:,.2f}' if remaining >= 0 else f'超支: ¥{abs(remaining):,.2f}'
         remaining_label = QLabel(remaining_text)
         remaining_label.setStyleSheet(
-            'color: #E74C3C; font-weight: bold;' if remaining < 0 else 'color: #27AE60;'
+            'color: #E74C3C; font-weight: bold; background: white;' if remaining < 0 else 'color: #27AE60; font-weight: bold; background: white;'
         )
         layout.addWidget(remaining_label)
 
@@ -90,7 +97,7 @@ class BudgetPage(QWidget):
 
         header = QHBoxLayout()
         title = QLabel('预算配额')
-        title.setStyleSheet('font-size: 22px; font-weight: bold; color: #2C3E50;')
+        title.setStyleSheet('font-size: 22px; font-weight: bold; color: #2C3E50; background: white;')
         header.addWidget(title)
         header.addStretch(1)
 
@@ -138,12 +145,14 @@ class BudgetPage(QWidget):
                 gridline-color: #F0F2F5;
             }
             QHeaderView::section {
-                background: #F5F6FA; color: #2C3E50; font-weight: bold;
-                padding: 8px; border: none; border-bottom: 2px solid #E8ECF1;
+                background: #E8ECF1; color: #2C3E50; font-weight: bold;
+                padding: 8px; border: none; border-bottom: 2px solid #D5D8DC;
             }
             QTableWidget::item { padding: 6px 8px; }
         """)
         self.table.doubleClicked.connect(self._edit_budget)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._context_menu)
         layout.addWidget(self.table, 1)
 
     def _add_budget(self):
@@ -186,6 +195,36 @@ class BudgetPage(QWidget):
         QMessageBox.information(self, '追踪更新', f'已更新 {len(results)} 个预算进度')
         self.refresh()
 
+    def _context_menu(self, pos):
+        item = self.table.itemAt(pos)
+        if not item:
+            return
+        menu = QMenu(self)
+        edit_action = menu.addAction('编辑')
+        del_action = menu.addAction('删除')
+        action = menu.exec_(self.table.viewport().mapToGlobal(pos))
+        if action == edit_action:
+            self._edit_budget()
+        elif action == del_action:
+            self._delete_budget()
+
+    def _delete_budget(self):
+        row = self.table.currentRow()
+        if row < 0:
+            return
+        budget_id = self.table.item(row, 0).data(Qt.UserRole)
+        b = self.repo.get_budget(budget_id)
+        if not b:
+            return
+        reply = QMessageBox.question(
+            self, '确认删除',
+            f'确定要删除该预算吗？',
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            self.repo.delete_budget(budget_id)
+            self.refresh()
+
     def refresh(self):
         self.budget_svc.update_all_tracking(self.ledger_id)
 
@@ -214,7 +253,7 @@ class BudgetPage(QWidget):
 
             cat_name = f'#{b.category_id}' if b.category_id else '总预算'
             self.table.setItem(i, 1, QTableWidgetItem(cat_name))
-            self.table.setItem(i, 2, QTableWidgetItem(f'¥{b.amount:,.2f}'))
+            self.table.setItem(i, 2, QTableWidgetItem(f'¥{info["effective_amount"]:,.2f}'))
             self.table.setItem(i, 3, QTableWidgetItem(f'¥{info["actual"]:,.2f}'))
             self.table.setItem(i, 4, QTableWidgetItem(f'¥{info["remaining"]:,.2f}'))
 

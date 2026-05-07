@@ -1,8 +1,7 @@
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QFormLayout,
-    QComboBox, QDoubleSpinBox, QDateEdit, QRadioButton,
-    QButtonGroup
+    QComboBox, QDoubleSpinBox, QDateEdit
 )
 from PyQt5.QtCore import Qt, QDate
 
@@ -30,15 +29,15 @@ class RecurringDialog(QDialog):
 
         type_layout = QHBoxLayout()
         type_layout.setSpacing(8)
-        self.type_group = QButtonGroup(self)
-        for i, (key, label) in enumerate(TRANSACTION_TYPE_LABELS.items()):
+        type_layout.addWidget(QLabel('类型:'))
+        self.type_combo = QComboBox()
+        for key, label in TRANSACTION_TYPE_LABELS.items():
             if key == 'transfer':
                 continue
-            rb = QRadioButton(label)
-            if key == 'expense':
-                rb.setChecked(True)
-            self.type_group.addButton(rb, i)
-            type_layout.addWidget(rb)
+            self.type_combo.addItem(label, key)
+        self.type_combo.currentIndexChanged.connect(self._on_type_changed)
+        type_layout.addWidget(self.type_combo)
+        type_layout.addStretch(1)
         layout.addLayout(type_layout)
 
         form = QFormLayout()
@@ -58,7 +57,7 @@ class RecurringDialog(QDialog):
         form.addRow('分类:', self.category_combo)
 
         self.amount_input = QDoubleSpinBox()
-        self.amount_input.setRange(0.01, 999999999.99)
+        self.amount_input.setRange(0, 999999999.99)
         self.amount_input.setDecimals(2)
         self.amount_input.setPrefix('¥ ')
         self.amount_input.setSingleStep(100)
@@ -79,7 +78,7 @@ class RecurringDialog(QDialog):
         self.start_date.setCalendarPopup(True)
         self.start_date.setDate(QDate.currentDate())
         self.start_date.setDisplayFormat('yyyy-MM-dd')
-        form.addRow('开始日期:', self.start_date)
+        form.addRow('下一次交易时间:', self.start_date)
 
         self.end_date = QDateEdit()
         self.end_date.setCalendarPopup(True)
@@ -121,6 +120,10 @@ class RecurringDialog(QDialog):
             for child in children:
                 self.category_combo.addItem(f'  ├ {child.name}', child.id)
 
+    def _on_type_changed(self):
+        txn_type = self.transaction_type
+        self._load_categories(txn_type)
+
     def _validate_and_accept(self):
         if self.amount_input.value() <= 0:
             return
@@ -130,9 +133,9 @@ class RecurringDialog(QDialog):
 
     def _load_recurring(self):
         r = self.recurring
-        type_keys = [k for k in TRANSACTION_TYPE_LABELS if k != 'transfer']
-        idx = type_keys.index(r.type) if r.type in type_keys else 0
-        self.type_group.button(idx).setChecked(True)
+        idx = self.type_combo.findData(r.type)
+        if idx >= 0:
+            self.type_combo.setCurrentIndex(idx)
 
         self.desc_input.setText(r.description)
 
@@ -159,7 +162,7 @@ class RecurringDialog(QDialog):
                 self.interval_input.setCurrentIndex(i)
                 break
 
-        self.start_date.setDate(QDate.fromString(r.start_date, 'yyyy-MM-dd'))
+        self.start_date.setDate(QDate.fromString(r.next_date or r.start_date, 'yyyy-MM-dd'))
         if r.end_date:
             self.end_date.setDate(QDate.fromString(r.end_date, 'yyyy-MM-dd'))
         else:
@@ -169,8 +172,7 @@ class RecurringDialog(QDialog):
 
     @property
     def transaction_type(self):
-        type_keys = [k for k in TRANSACTION_TYPE_LABELS if k != 'transfer']
-        return type_keys[self.type_group.checkedId()]
+        return self.type_combo.currentData()
 
     @property
     def account_id(self):

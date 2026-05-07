@@ -25,6 +25,24 @@ def _get_period_range(period: str, ref_date: date):
     return '', ''
 
 
+def _get_previous_period_range(period: str, ref_date: date):
+    if period == 'daily':
+        prev = ref_date - timedelta(days=1)
+        return prev.strftime('%Y-%m-%d'), prev.strftime('%Y-%m-%d')
+    elif period == 'weekly':
+        prev_end = ref_date - timedelta(days=ref_date.weekday() + 1)
+        prev_start = prev_end - timedelta(days=6)
+        return prev_start.strftime('%Y-%m-%d'), prev_end.strftime('%Y-%m-%d')
+    elif period == 'monthly':
+        first = ref_date.replace(day=1)
+        prev_last = first - timedelta(days=1)
+        prev_first = prev_last.replace(day=1)
+        return prev_first.strftime('%Y-%m-%d'), prev_last.strftime('%Y-%m-%d')
+    elif period == 'yearly':
+        return f'{ref_date.year - 1}-01-01', f'{ref_date.year - 1}-12-31'
+    return '', ''
+
+
 class BudgetService:
     def __init__(self, repo: Repository):
         self.repo = repo
@@ -43,6 +61,13 @@ class BudgetService:
 
     def get_budgets(self, ledger_id: int) -> List[Budget]:
         return self.repo.get_budgets_by_ledger(ledger_id)
+
+    def _get_carry_over(self, budget: Budget, ref_date: date) -> float:
+        prev_start, prev_end = _get_previous_period_range(budget.period, ref_date)
+        prev_tracking = self.repo.get_budget_tracking(budget.id, prev_start, prev_end)
+        if prev_tracking:
+            return budget.amount - prev_tracking.actual_amount
+        return 0.0
 
     def update_tracking(self, budget: Budget, ref_date: date = None):
         if ref_date is None:
@@ -76,17 +101,23 @@ class BudgetService:
         p_start, p_end = _get_period_range(budget.period, ref_date)
         tracking = self.repo.get_budget_tracking(budget.id, p_start, p_end)
         actual = tracking.actual_amount if tracking else 0.0
-        remaining = budget.amount - actual
-        progress = (actual / budget.amount * 100) if budget.amount > 0 else 0
+
+        carry_over = self._get_carry_over(budget, ref_date)
+        effective_amount = budget.amount + carry_over
+
+        remaining = effective_amount - actual
+        progress = (actual / effective_amount * 100) if effective_amount > 0 else 0
         return {
             'budget': budget,
             'period_start': p_start,
             'period_end': p_end,
             'actual': actual,
+            'effective_amount': effective_amount,
             'remaining': remaining,
+            'carry_over': carry_over,
             'progress': min(progress, 100),
-            'is_over': actual > budget.amount,
-            'is_warning': progress >= 80 and not actual > budget.amount
+            'is_over': actual > effective_amount,
+            'is_warning': progress >= 80 and not actual > effective_amount
         }
 
     def delete_budget(self, budget_id: int):

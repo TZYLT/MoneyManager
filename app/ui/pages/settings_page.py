@@ -7,11 +7,10 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt
 
-from ..dialogs.ledger_dialog import LedgerDialog
 from ..dialogs.account_dialog import AccountDialog
 from ..dialogs.category_dialog import CategoryDialog
 from ..dialogs.tag_dialog import TagDialog
-from app.models import Ledger, Account, Category
+from app.models import Account, Category
 
 
 class SettingsPage(QWidget):
@@ -36,7 +35,7 @@ class SettingsPage(QWidget):
 
         self.nav_list = QListWidget()
         self.nav_list.setFixedWidth(180)
-        items = ['账本管理', '账户管理', '分类管理', '标签管理', '偏好设置', '数据管理']
+        items = ['账户管理', '分类管理', '标签管理', '偏好设置', '数据管理']
         for item in items:
             self.nav_list.addItem(item)
         self.nav_list.setStyleSheet("""
@@ -52,14 +51,12 @@ class SettingsPage(QWidget):
         self.stack = QStackedWidget()
         self.stack.setStyleSheet('background: white; border-radius: 8px; border: 1px solid #E8ECF1;')
 
-        self.ledger_panel = self._build_ledger_panel()
         self.account_panel = self._build_account_panel()
         self.category_panel = self._build_category_panel()
         self.tag_panel = self._build_tag_panel()
         self.pref_panel = self._build_pref_panel()
         self.data_panel = self._build_data_panel()
 
-        self.stack.addWidget(self.ledger_panel)
         self.stack.addWidget(self.account_panel)
         self.stack.addWidget(self.category_panel)
         self.stack.addWidget(self.tag_panel)
@@ -70,85 +67,6 @@ class SettingsPage(QWidget):
         layout.addLayout(content, 1)
 
         self.nav_list.currentRowChanged.connect(self.stack.setCurrentIndex)
-
-    # ── 账本管理 ──────────────────────────────────
-
-    def _build_ledger_panel(self):
-        panel = QWidget()
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(20, 20, 20, 20)
-
-        header = QHBoxLayout()
-        header.addWidget(QLabel('<b>账本列表</b>'))
-        header.addStretch(1)
-        self.ledger_add_btn = QPushButton('+ 新增账本')
-        self.ledger_add_btn.setStyleSheet('background: #4A90D9; color: white; padding: 6px 16px;')
-        self.ledger_add_btn.clicked.connect(self._add_ledger)
-        header.addWidget(self.ledger_add_btn)
-        layout.addLayout(header)
-
-        self.ledger_table = QTableWidget()
-        self.ledger_table.setColumnCount(4)
-        self.ledger_table.setHorizontalHeaderLabels(['名称', '币种', '描述', '操作'])
-        self.ledger_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.ledger_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.ledger_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.ledger_table.verticalHeader().setVisible(False)
-        layout.addWidget(self.ledger_table, 1)
-        return panel
-
-    def _add_ledger(self):
-        dialog = LedgerDialog(self)
-        if dialog.exec_() == LedgerDialog.Accepted and dialog.ledger_name:
-            self.repo.create_ledger(dialog.ledger_name, description=dialog.ledger_description)
-            self._refresh_ledgers()
-
-    def _refresh_ledgers(self):
-        ledgers = self.repo.get_all_ledgers()
-        self.ledger_table.setRowCount(len(ledgers))
-        for i, l in enumerate(ledgers):
-            self.ledger_table.setItem(i, 0, QTableWidgetItem(l.name))
-            self.ledger_table.setItem(i, 1, QTableWidgetItem(l.currency))
-            self.ledger_table.setItem(i, 2, QTableWidgetItem(l.description))
-
-            btn_widget = QWidget()
-            btn_layout = QHBoxLayout(btn_widget)
-            btn_layout.setContentsMargins(4, 2, 4, 2)
-            btn_layout.setSpacing(4)
-
-            edit_btn = QPushButton('编辑')
-            edit_btn.setFixedSize(50, 28)
-            edit_btn.setStyleSheet('background: #F0F4F8; color: #2C3E50; font-size: 11px;')
-            edit_btn.clicked.connect(lambda checked, lid=l.id: self._edit_ledger(lid))
-            btn_layout.addWidget(edit_btn)
-
-            del_btn = QPushButton('删除')
-            del_btn.setFixedSize(50, 28)
-            del_btn.setStyleSheet('background: #FDEDEC; color: #E74C3C; font-size: 11px;')
-            del_btn.clicked.connect(lambda checked, lid=l.id, n=l.name: self._delete_ledger(lid, n))
-            btn_layout.addWidget(del_btn)
-
-            self.ledger_table.setCellWidget(i, 3, btn_widget)
-
-    def _edit_ledger(self, ledger_id):
-        ledger = self.repo.get_ledger(ledger_id)
-        if not ledger:
-            return
-        dialog = LedgerDialog(self, ledger)
-        if dialog.exec_() == LedgerDialog.Accepted and dialog.ledger_name:
-            ledger.name = dialog.ledger_name
-            ledger.description = dialog.ledger_description
-            self.repo.update_ledger(ledger)
-            self._refresh_ledgers()
-
-    def _delete_ledger(self, ledger_id, name):
-        reply = QMessageBox.question(
-            self, '确认删除', f'确定要删除账本"{name}"吗？\n该账本下的所有数据将被删除。',
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-        )
-        if reply == QMessageBox.Yes:
-            self.repo.delete_ledger(ledger_id)
-            self._refresh_ledgers()
 
     # ── 账户管理 ──────────────────────────────────
 
@@ -524,7 +442,6 @@ class SettingsPage(QWidget):
             QMessageBox.critical(self, '备份失败', str(e))
 
     def refresh(self):
-        self._refresh_ledgers()
         self._refresh_accounts()
         self._refresh_categories()
         self._refresh_tags()

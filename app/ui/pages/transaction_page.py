@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import (
     QFrame, QAbstractItemView, QMessageBox, QMenu
 )
 from PyQt5.QtCore import Qt, QDate
+from PyQt5.QtGui import QColor
 
 from ..dialogs.transaction_dialog import TransactionDialog
 from app.models import Transaction
@@ -96,8 +97,8 @@ class TransactionPage(QWidget):
                 gridline-color: #F0F2F5;
             }
             QHeaderView::section {
-                background: #F5F6FA; color: #2C3E50; font-weight: bold;
-                padding: 8px; border: none; border-bottom: 2px solid #E8ECF1;
+                background: #E8ECF1; color: #2C3E50; font-weight: bold;
+                padding: 8px; border: none; border-bottom: 2px solid #D5D8DC;
             }
             QTableWidget::item { padding: 6px 8px; }
         """)
@@ -119,12 +120,17 @@ class TransactionPage(QWidget):
         layout.addLayout(bottom)
 
     def _load_account_filter(self):
+        current = self.account_filter.currentData()
         self.account_filter.blockSignals(True)
         self.account_filter.clear()
         self.account_filter.addItem('全部账户', None)
         accounts = self.repo.get_accounts_by_ledger(self.ledger_id)
         for a in accounts:
             self.account_filter.addItem(a.name, a.id)
+        for i in range(self.account_filter.count()):
+            if self.account_filter.itemData(i) == current:
+                self.account_filter.setCurrentIndex(i)
+                break
         self.account_filter.blockSignals(False)
 
     def _apply_filter(self, *args):
@@ -227,11 +233,8 @@ class TransactionPage(QWidget):
             self.table.setItem(i, 3, QTableWidgetItem(t.category_name or '—'))
 
             amount_item = QTableWidgetItem(f'¥{t.amount:,.2f}')
-            amount_item.setForeground(
-                    Qt.red if t.type == 'expense' else
-                    Qt.darkGreen if t.type == 'income' else
-                    Qt.darkBlue
-            )
+            color = '#E74C3C' if t.type == 'expense' else '#27AE60' if t.type == 'income' else '#4A90D9'
+            amount_item.setForeground(QColor(color))
             self.table.setItem(i, 4, amount_item)
 
             self.table.setItem(i, 5, QTableWidgetItem(t.description))

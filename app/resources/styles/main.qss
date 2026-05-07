@@ -96,6 +96,16 @@ QTableWidget::item:alternate {
     background: #FAFBFC;
 }
 
+QTableWidget::item:selected {
+    background: #4A90D9;
+    color: white;
+}
+
+QTableWidget::item:selected:alternate {
+    background: #4A90D9;
+    color: white;
+}
+
 QProgressBar {
     background: #E8ECF1;
     border-radius: 4px;

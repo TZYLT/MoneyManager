@@ -71,8 +71,8 @@ class RecurringPage(QWidget):
                 gridline-color: #F0F2F5;
             }
             QHeaderView::section {
-                background: #F5F6FA; color: #2C3E50; font-weight: bold;
-                padding: 8px; border: none; border-bottom: 2px solid #E8ECF1;
+                background: #E8ECF1; color: #2C3E50; font-weight: bold;
+                padding: 8px; border: none; border-bottom: 2px solid #D5D8DC;
             }
             QTableWidget::item { padding: 6px 8px; }
         """)
@@ -122,6 +122,7 @@ class RecurringPage(QWidget):
             r.frequency = dialog.frequency
             r.interval_value = dialog.interval_value
             r.start_date = dialog.start_date_str
+            r.next_date = dialog.start_date_str
             r.end_date = dialog.end_date_str
             self.repo.update_recurring(r)
             self.refresh()

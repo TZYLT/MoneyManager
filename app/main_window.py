@@ -13,7 +13,9 @@ from .ui.pages import (
     DashboardPage, TransactionPage, RecurringPage,
     BudgetPage, ChartPage, SettingsPage
 )
-from .models import Ledger
+from .ui.dialogs.transaction_dialog import TransactionDialog
+from .models import Ledger, Transaction
+from .api_server import ApiServer
 
 
 NAV_ITEMS = [
@@ -58,15 +60,16 @@ class NavButton(QPushButton):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('MoneyManager - 个人记账')
+        self.setWindowTitle('MoneyManager')
         self.setMinimumSize(1000, 700)
-        self.resize(1280, 800)
+        self.resize(1280, 900)
 
         self._init_database()
         self._init_services()
         self._setup_ui()
         self._load_stylesheet()
         self._setup_timers()
+        self._start_api_server()
 
     def _init_database(self):
         db_path = os.path.join(
@@ -117,7 +120,7 @@ class MainWindow(QMainWindow):
         sidebar_layout.setContentsMargins(12, 20, 12, 12)
         sidebar_layout.setSpacing(4)
 
-        app_title = QLabel('💰 MoneyManager')
+        app_title = QLabel('MoneyManager')
         app_title.setStyleSheet('font-size: 18px; font-weight: bold; color: #2C3E50; padding: 8px 12px 20px 12px;')
         sidebar_layout.addWidget(app_title)
 
@@ -131,9 +134,18 @@ class MainWindow(QMainWindow):
 
         sidebar_layout.addStretch(1)
 
-        ledger_label = QLabel(f'📒 {self.current_ledger.name}')
-        ledger_label.setStyleSheet('color: #95A5A6; font-size: 12px; padding: 8px 12px;')
-        sidebar_layout.addWidget(ledger_label)
+        quick_btn = QPushButton('快速记账')
+        quick_btn.setFixedHeight(65)
+        quick_btn.setCursor(Qt.PointingHandCursor)
+        quick_btn.setStyleSheet("""
+            QPushButton {
+                background: #4A90D9; color: white; border-radius: 8px;
+                font-size: 14px; font-weight: bold; margin: 8px 12px;
+            }
+            QPushButton:hover { background: #357ABD; }
+        """)
+        quick_btn.clicked.connect(self._quick_transaction)
+        sidebar_layout.addWidget(quick_btn)
 
         main_layout.addWidget(sidebar)
 
@@ -167,6 +179,7 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self.content_stack, 1)
 
         self.nav_buttons[0].setChecked(True)
+        self.dashboard_page.refresh()
 
     def _setup_status_bar(self):
         total = 0.0
@@ -195,6 +208,26 @@ class MainWindow(QMainWindow):
         self.recurring_timer.timeout.connect(self._check_recurring)
         self.recurring_timer.start(3600000)
 
+    def _quick_transaction(self):
+        self._switch_page(1)
+        dialog = TransactionDialog(self, services={
+            'repo': self.repo,
+            'ledger_id': self.current_ledger.id,
+        }, ledger_id=self.current_ledger.id)
+        if dialog.exec_() == TransactionDialog.Accepted:
+            txn = Transaction(
+                ledger_id=self.current_ledger.id,
+                account_id=dialog.account_id,
+                to_account_id=dialog.to_account_id,
+                category_id=dialog.category_id,
+                type=dialog.transaction_type,
+                amount=dialog.amount,
+                transaction_date=dialog.transaction_date,
+                description=dialog.description
+            )
+            self.repo.create_transaction(txn)
+            self._refresh_all()
+
     def _switch_page(self, index: int):
         for i, btn in enumerate(self.nav_buttons):
             btn.setChecked(i == index)
@@ -218,6 +251,14 @@ class MainWindow(QMainWindow):
             self.chart_page, self.settings_page
         ]:
             page.refresh()
+
+    def _start_api_server(self):
+        try:
+            self.api_server = ApiServer(self.repo, self.current_ledger.id)
+            self.api_server.start()
+            self.statusBar().showMessage(f'API 服务已启动 (127.0.0.1:8712)', 5000)
+        except Exception:
+            pass
 
     def _check_recurring(self):
         try:

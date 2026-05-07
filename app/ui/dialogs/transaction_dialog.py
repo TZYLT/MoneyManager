@@ -1,8 +1,8 @@
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QFormLayout,
-    QComboBox, QDoubleSpinBox, QDateEdit, QRadioButton,
-    QButtonGroup, QWidget, QFrame, QListWidget, QListWidgetItem
+    QComboBox, QDoubleSpinBox, QDateEdit,
+    QWidget, QFrame, QListWidget, QListWidgetItem
 )
 from PyQt5.QtCore import Qt, QDate
 
@@ -29,16 +29,16 @@ class TransactionDialog(QDialog):
         layout.setSpacing(16)
         layout.setContentsMargins(24, 24, 24, 24)
 
-        self.type_group = QButtonGroup(self)
         type_layout = QHBoxLayout()
         type_layout.setSpacing(8)
-        for i, (key, label) in enumerate(TRANSACTION_TYPE_LABELS.items()):
-            rb = QRadioButton(label)
-            if key == 'expense':
-                rb.setChecked(True)
-            self.type_group.addButton(rb, i)
-            type_layout.addWidget(rb)
-        self.type_group.buttonClicked.connect(self._on_type_changed)
+        type_layout.addWidget(QLabel('类型:'))
+        self.type_combo = QComboBox()
+        for key, label in TRANSACTION_TYPE_LABELS.items():
+            self.type_combo.addItem(label, key)
+        self.type_combo.setCurrentIndex(1)
+        self.type_combo.currentIndexChanged.connect(self._on_type_changed)
+        type_layout.addWidget(self.type_combo)
+        type_layout.addStretch(1)
         layout.addLayout(type_layout)
 
         form = QFormLayout()
@@ -48,22 +48,25 @@ class TransactionDialog(QDialog):
         self.account_combo = QComboBox()
         form.addRow('账户:', self.account_combo)
 
-        self.to_account_combo = QComboBox()
-        self.to_account_combo.addItem('选择转入账户', None)
         self.to_account_container = QWidget()
         ta_layout = QVBoxLayout(self.to_account_container)
         ta_layout.setContentsMargins(0, 0, 0, 0)
+        self.to_account_combo = QComboBox()
+        self.to_account_combo.addItem('选择转入账户', None)
         ta_layout.addWidget(self.to_account_combo)
         form.addRow('转入账户:', self.to_account_container)
 
         self._load_accounts()
 
+        self.category_container = QWidget()
+        cat_layout = QVBoxLayout(self.category_container)
+        cat_layout.setContentsMargins(0, 0, 0, 0)
         self.category_combo = QComboBox()
-        self._load_categories('expense')
-        form.addRow('分类:', self.category_combo)
+        cat_layout.addWidget(self.category_combo)
+        form.addRow('分类:', self.category_container)
 
         self.amount_input = QDoubleSpinBox()
-        self.amount_input.setRange(0.01, 999999999.99)
+        self.amount_input.setRange(0, 999999999.99)
         self.amount_input.setDecimals(2)
         self.amount_input.setPrefix('¥ ')
         self.amount_input.setSingleStep(10)
@@ -118,7 +121,8 @@ class TransactionDialog(QDialog):
         txn_type = self.transaction_type
         is_transfer = txn_type == 'transfer'
         self.to_account_container.setVisible(is_transfer)
-        self.category_combo.parent().setVisible(not is_transfer)
+        self.category_container.setVisible(not is_transfer)
+        self._load_categories(txn_type if not is_transfer else None)
 
     def _load_accounts(self):
         self.account_combo.clear()
@@ -134,6 +138,8 @@ class TransactionDialog(QDialog):
 
     def _load_categories(self, cat_type):
         self.category_combo.clear()
+        if cat_type is None:
+            return
         roots = self.repo.get_root_categories(self.ledger_id, cat_type)
         for root in roots:
             self.category_combo.addItem(f'─ {root.name}', root.id)
@@ -160,9 +166,9 @@ class TransactionDialog(QDialog):
 
     def _load_transaction(self):
         t = self.transaction
-        type_keys = list(TRANSACTION_TYPE_LABELS.keys())
-        idx = type_keys.index(t.type) if t.type in type_keys else 0
-        self.type_group.button(idx).setChecked(True)
+        idx = self.type_combo.findData(t.type)
+        if idx >= 0:
+            self.type_combo.setCurrentIndex(idx)
 
         for i in range(self.account_combo.count()):
             if self.account_combo.itemData(i) == t.account_id:
@@ -191,8 +197,7 @@ class TransactionDialog(QDialog):
 
     @property
     def transaction_type(self):
-        type_keys = list(TRANSACTION_TYPE_LABELS.keys())
-        return type_keys[self.type_group.checkedId()]
+        return self.type_combo.currentData()
 
     @property
     def account_id(self):

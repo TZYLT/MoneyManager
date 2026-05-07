@@ -1,9 +1,11 @@
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QGridLayout, QFrame, QScrollArea, QTableWidget,
-    QTableWidgetItem, QHeaderView, QAbstractItemView
+    QTableWidgetItem, QHeaderView, QAbstractItemView,
+    QProgressBar
 )
 from PyQt5.QtCore import Qt, QDate
+from PyQt5.QtGui import QColor
 from datetime import date
 
 
@@ -11,22 +13,22 @@ class StatCard(QFrame):
     def __init__(self, title: str, value: str, color: str = '#4A90D9', parent=None):
         super().__init__(parent)
         self.setObjectName('statCard')
-        self.setFixedHeight(110)
+        self.setFixedHeight(100)
         self.setStyleSheet(f"""
             StatCard {{
                 background: white; border-radius: 8px;
-                border-left: 4px solid {color}; padding: 16px;
+                border-left: 4px solid {color}; padding: 12px;
             }}
         """)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setContentsMargins(16, 6, 16, 6)
 
         self.title_label = QLabel(title)
-        self.title_label.setStyleSheet('color: #95A5A6; font-size: 13px;')
+        self.title_label.setStyleSheet('color: #000000; font-size: 13px; background: white;')
         layout.addWidget(self.title_label)
 
         self.value_label = QLabel(value)
-        self.value_label.setStyleSheet(f'color: {color}; font-size: 24px; font-weight: bold;')
+        self.value_label.setStyleSheet(f'color: {color}; font-size: 24px; font-weight: bold; background: white;')
         layout.addWidget(self.value_label)
 
 
@@ -46,18 +48,20 @@ class AccountCard(QFrame):
 
         info_layout = QVBoxLayout()
         self.name_label = QLabel(name)
-        self.name_label.setStyleSheet('font-size: 14px; font-weight: bold; color: #2C3E50;')
+        self.name_label.setStyleSheet('font-size: 14px; font-weight: bold; color: #2C3E50; background: white;')
         self.type_label = QLabel(account_type)
-        self.type_label.setStyleSheet('color: #95A5A6; font-size: 11px;')
+        self.type_label.setStyleSheet('color: #95A5A6; font-size: 11px; background: white;')
         info_layout.addWidget(self.name_label)
         info_layout.addWidget(self.type_label)
         layout.addLayout(info_layout, 1)
 
         self.balance_label = QLabel(f'¥{balance:,.2f}')
-        self.balance_label.setStyleSheet(f'color: {color}; font-size: 18px; font-weight: bold;')
+        self.balance_label.setStyleSheet(f'color: {color}; font-size: 18px; font-weight: bold; background: white;')
         self.balance_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         layout.addWidget(self.balance_label)
 
+
+PERIOD_ORDER = {'daily': 0, 'weekly': 1, 'monthly': 2, 'yearly': 3}
 
 class DashboardPage(QWidget):
     def __init__(self, services=None, parent=None):
@@ -65,6 +69,7 @@ class DashboardPage(QWidget):
         self.services = services or {}
         self.repo = self.services.get('repo')
         self.stats = self.services.get('stats')
+        self.budget_svc = self.services.get('budget')
         self.ledger_id = self.services.get('ledger_id', 1)
         self._setup_ui()
 
@@ -74,7 +79,7 @@ class DashboardPage(QWidget):
         layout.setSpacing(20)
 
         title = QLabel('仪表盘')
-        title.setStyleSheet('font-size: 22px; font-weight: bold; color: #2C3E50;')
+        title.setStyleSheet('font-size: 22px; font-weight: bold; color: #000000;')
         layout.addWidget(title)
 
         stat_grid = QGridLayout()
@@ -88,6 +93,31 @@ class DashboardPage(QWidget):
         stat_grid.addWidget(self.expense_card, 0, 2)
         stat_grid.addWidget(self.net_card, 0, 3)
         layout.addLayout(stat_grid)
+
+        self.budget_card = QFrame()
+        self.budget_card.setObjectName('budgetCard')
+        self.budget_card.setFixedHeight(80)
+        self.budget_card.setStyleSheet("""
+            BudgetCard { background: white; border-radius: 8px;
+                border-left: 4px solid #9B59B6; padding: 12px; }
+        """)
+        budget_layout = QVBoxLayout(self.budget_card)
+        budget_layout.setContentsMargins(16, 8, 16, 8)
+        budget_header = QHBoxLayout()
+        self.budget_title = QLabel('预算')
+        self.budget_title.setStyleSheet('font-size: 13px; color: #95A5A6;')
+        budget_header.addWidget(self.budget_title)
+        budget_header.addStretch(1)
+        self.budget_amount = QLabel('')
+        self.budget_amount.setStyleSheet('font-size: 18px; font-weight: bold; color: #9B59B6; ')
+        budget_header.addWidget(self.budget_amount)
+        budget_layout.addLayout(budget_header)
+        self.budget_bar = QProgressBar()
+        self.budget_bar.setRange(0, 100)
+        self.budget_bar.setTextVisible(True)
+        self.budget_bar.setFixedHeight(16)
+        budget_layout.addWidget(self.budget_bar)
+        layout.addWidget(self.budget_card)
 
         self.accounts_label = QLabel('账户余额')
         self.accounts_label.setStyleSheet('font-size: 16px; font-weight: bold; color: #2C3E50;')
@@ -123,8 +153,8 @@ class DashboardPage(QWidget):
                 gridline-color: #F0F2F5;
             }
             QHeaderView::section {
-                background: #F5F6FA; color: #2C3E50; font-weight: bold;
-                padding: 6px; border: none; border-bottom: 2px solid #E8ECF1;
+                background: #E8ECF1; color: #2C3E50; font-weight: bold;
+                padding: 6px; border: none; border-bottom: 2px solid #D5D8DC;
             }
             QTableWidget::item { padding: 4px 8px; }
         """)
@@ -148,8 +178,39 @@ class DashboardPage(QWidget):
         self.net_card.value_label.setStyleSheet(f'color: {net_color}; font-size: 24px; font-weight: bold;')
         self.net_card.value_label.setText(f'+¥{net:,.2f}' if net >= 0 else f'-¥{abs(net):,.2f}')
 
+        self._refresh_budget()
         self._refresh_account_cards()
         self._refresh_recent_transactions()
+
+    def _refresh_budget(self):
+        budgets = self.repo.get_budgets_by_ledger(self.ledger_id)
+        active = [b for b in budgets if b.is_active]
+        if not active:
+            self.budget_card.hide()
+            return
+        self.budget_card.show()
+        shortest = min(active, key=lambda b: PERIOD_ORDER.get(b.period, 99))
+        info = self.budget_svc.get_budget_with_progress(shortest)
+        self.budget_title.setText(f'预算 ({shortest.period_label})')
+        self.budget_amount.setText(f'¥{info["actual"]:,.2f} / ¥{info["effective_amount"]:,.2f}')
+        pct = int(info['progress'])
+        self.budget_bar.setValue(pct)
+        self.budget_bar.setFormat(f'{pct:.0f}%')
+        if info['is_over']:
+            self.budget_bar.setStyleSheet("""
+                QProgressBar::chunk { background: #E74C3C; border-radius: 4px; }
+                QProgressBar { color: #E74C3C; font-weight: bold; background: white; text-align: center; }
+            """)
+        elif info['is_warning']:
+            self.budget_bar.setStyleSheet("""
+                QProgressBar::chunk { background: #F39C12; border-radius: 4px; }
+                QProgressBar { color: #F39C12; font-weight: bold; background: white; text-align: center; }
+            """)
+        else:
+            self.budget_bar.setStyleSheet("""
+                QProgressBar::chunk { background: #27AE60; border-radius: 4px; }
+                QProgressBar { color: #27AE60; background: white; text-align: center; }
+            """)
 
     def _refresh_account_cards(self):
         for i in reversed(range(self.account_grid.count())):
@@ -185,10 +246,7 @@ class DashboardPage(QWidget):
             self.recent_table.setItem(i, 2, QTableWidgetItem(t.category_name or '—'))
 
             amount_item = QTableWidgetItem(f'¥{t.amount:,.2f}')
-            amount_item.setForeground(
-                Qt.red if t.type == 'expense' else
-                Qt.darkGreen if t.type == 'income' else
-                Qt.darkBlue
-            )
+            color = '#E74C3C' if t.type == 'expense' else '#27AE60' if t.type == 'income' else '#4A90D9'
+            amount_item.setForeground(QColor(color))
             self.recent_table.setItem(i, 3, amount_item)
             self.recent_table.setItem(i, 4, QTableWidgetItem(t.description))
